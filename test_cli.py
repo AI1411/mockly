@@ -1,0 +1,48 @@
+import os
+import subprocess as sp
+import tempfile
+from pathlib import Path
+
+exe = Path(__file__).resolve().with_name("mockly")
+
+
+def run(*args, code=0, **opts):
+    p = sp.run([exe, *args], capture_output=True, text=True, timeout=10, **opts)
+    assert p.returncode == code, (p.returncode, p.stdout, p.stderr)
+    return p.stdout + p.stderr
+
+
+with tempfile.TemporaryDirectory() as d:
+    os.chdir(d)
+    import http.client
+    import json
+    import runpy
+    import threading
+
+    server = runpy.run_path(str(exe))["server"]
+    f = Path("users.json")
+    f.write_text('[{"id":1},{"id":1}]')
+    run("users.json", code=2)
+    f.write_text('[{"id":1}]')
+    run("users.json", "--error-rate", "1.5", code=2)
+    wait = []
+
+    def req(method, path="", body="{}", code=200):
+        c = http.client.HTTPConnection(*srv.server_address, timeout=3)
+        c.request(method, "/users" + path, body)
+        r = c.getresponse()
+        assert r.status == code, r.status
+        return json.loads(r.read() or b"null")
+
+    with server(f, 0.5, 0, 0, wait.append) as srv:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        assert req("POST", code=201)["id"] == 2
+        req("PUT", "/2", '{"name":"A"}')
+        assert req("GET", "/2")["name"] == "A"
+        req("DELETE", "/2", code=204)
+        req("GET", "/2", code=404)
+        req("GET", "/x", code=400)
+        assert req("GET") == [{"id": 1}] and set(wait) == {0.5}
+        srv.shutdown()
+    assert f.read_text() == '[{"id":1}]'
+print("CLI checks passed")

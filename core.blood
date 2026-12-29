@@ -1,0 +1,16 @@
+namespace mockly
+
+// Operations: GET 1, POST 2, PUT 3, DELETE 4.
+@export("route")
+pub fn route(op:u64,item:u64,exists:u64,roll:f64,rate:f64)->u64 {
+    if roll<rate {return 503}
+    if item==0 {
+        if op==1 {200} else if op==2 {201} else {405}
+    } else if op!=1 && op!=3 && op!=4 {405}
+    else if exists==0 {404} else if op==4 {204} else {200}
+}
+test "routing" {
+    assert route(2,0,0,0.0,0.0)==201
+    assert route(3,1,1,0.2,1.0)==503
+    assert route(4,1,0,0.5,0.5)==404
+}
