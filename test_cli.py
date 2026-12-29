@@ -92,3 +92,23 @@ paths:
     )
     run("api.yaml", code=2)
 print("CLI checks passed")
+
+with tempfile.TemporaryDirectory() as d:
+    os.chdir(d)
+    Path("users.json").write_text('[{"id":1}]')
+    assert "GET /users" in run("users.json", "--check", "--port", "0")
+    s = run("users.json", "--delay", "500", "--error-rate", "2", code=2)
+    assert "500ms" in s and "0.1" in s
+    Path("users.json").write_text('[{"id":1},{"id":1}]')
+    assert "item 2" in run("users.json", "--check", code=2)
+    f = Path("users.json")
+    f.write_text("[]")
+    with (
+        contextlib.redirect_stderr(io.StringIO()) as log,
+        server(f, 0, 0, 0, log="errors") as srv,
+    ):
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        req("GET")
+        req("GET", "/1", code=404)
+        srv.shutdown()
+    assert "404" in log.getvalue() and "200" not in log.getvalue()

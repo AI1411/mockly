@@ -39,14 +39,16 @@ def parse(raw):
     return json.loads(raw.decode(), parse_constant=invalid)
 
 
-def server(file, delay, rate, port=8080, sleep=time.sleep):
+def server(file, delay, rate, port=8080, sleep=time.sleep, log="all", check=False):
     examples = load_examples(file) if file.suffix.lower() in (".yaml", ".yml") else None
     items = [] if examples is not None else parse(file.read_bytes())
     rows = {}
     resource = file.stem
     if not isinstance(items, list) or not re.fullmatch("[a-zA-Z0-9_-]+", resource):
         invalid()
-    for r in items:
+    for i, r in enumerate(items, 1):
+        if type(r) == dict and type(r.get("id")) == int and r["id"] in rows:
+            raise ValueError(f"duplicate ID at item {i}")
         if (
             type(r) != dict
             or type(r.get("id")) != int
@@ -56,6 +58,26 @@ def server(file, delay, rate, port=8080, sleep=time.sleep):
             invalid()
         rows[r["id"]] = r
     nextid = max(rows, default=0) + 1
+    routes = (
+        [f"GET {path}" for path in sorted(examples)]
+        if examples is not None
+        else [
+            f"{method} /{resource}{suffix}"
+            for suffix, methods in [
+                ("", ("GET", "POST")),
+                ("/:id", ("GET", "PUT", "DELETE")),
+            ]
+            for method in methods
+        ]
+    )
+    if check:
+        print(
+            len(examples) if examples is not None else len(items),
+            "routes" if examples is not None else "records",
+        )
+        for route_name in routes:
+            print(safe(route_name))
+        return
     lock = threading.Lock()
 
     class Handler(http.server.BaseHTTPRequestHandler):
@@ -66,7 +88,7 @@ def server(file, delay, rate, port=8080, sleep=time.sleep):
             try:
                 super().handle_one_request()
             finally:
-                if self.status_code:
+                if self.status_code and (log == "all" or self.status_code >= 400):
                     method = (
                         self.command
                         if self.command
@@ -157,7 +179,9 @@ def server(file, delay, rate, port=8080, sleep=time.sleep):
 
         do_GET = do_POST = do_DELETE = do_PUT = dispatch
 
-    return http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    app = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    app.routes = routes
+    return app
 
 
 def load_examples(file):
@@ -191,7 +215,9 @@ def load_examples(file):
                     examples[path] = data
                 except (TypeError, ValueError, KeyError, AttributeError):
                     print(
-                        "Skipped unsupported operation", safe(method), file=sys.stderr
+                        "Skipped: expected static GET with 200 JSON example for",
+                        safe(method),
+                        file=sys.stderr,
                     )
         if not examples:
             invalid()
@@ -204,16 +230,49 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("file", type=Path)
     p.add_argument("--delay", default="0ms")
-    p.add_argument("--error-rate", type=float, default=0)
+    p.add_argument("--error-rate", default="0")
+    p.add_argument("--port", type=int, default=8080)
+    p.add_argument("--check", action="store_true")
+    p.add_argument("--log", choices=["all", "errors"], default="all")
     a = p.parse_args()
-    if not re.fullmatch("[0-9]{1,9}ms", a.delay) or not 0 <= a.error_rate <= 1:
-        p.error("invalid policy")
+    problems = []
+    if not re.fullmatch("[0-9]{1,9}ms", a.delay):
+        problems.append("--delay needs milliseconds, e.g. 500ms")
     try:
-        app = server(a.file, int(a.delay[:-2]) / 1000, a.error_rate)
+        rate = float(a.error_rate)
     except ValueError:
-        p.error("invalid resource")
+        rate = -1
+    if not 0 <= rate <= 1:
+        problems.append("--error-rate needs 0 to 1, e.g. 0.1")
+    if not 0 <= a.port <= 65535:
+        problems.append("--port needs 0 to 65535")
+    if problems:
+        p.error("; ".join(problems))
+    try:
+        app = server(
+            a.file, int(a.delay[:-2]) / 1000, rate, a.port, log=a.log, check=a.check
+        )
+    except ValueError as e:
+        p.error(
+            "invalid resource"
+            + (": " + str(e) if str(e).startswith("duplicate ID") else "")
+        )
+    except OSError as e:
+        import errno
+
+        if e.errno == errno.EADDRINUSE:
+            raise OSError("Port busy. Try --port 0") from e
+        raise
+    if a.check:
+        return
+    import shlex
+
     with app:
-        print("Listening on http://127.0.0.1:8080", flush=True)
+        url = f"http://127.0.0.1:{app.server_port}"
+        print("Listening on", url, "delay", a.delay, "error rate", rate)
+        for item in app.routes:
+            print(safe(item))
+        print("curl", shlex.quote(safe(url + app.routes[0][4:])), flush=True)
         try:
             app.serve_forever()
         except KeyboardInterrupt:

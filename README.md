@@ -82,3 +82,45 @@ P0 は初版、P1 は追加機能です。
 | P0 | [R04](docs/requirements.md#r04) | [#4 遅延と確率的なエラー応答を実装する](https://github.com/AI1411/mockly/issues/4) | R02 |
 | P1 | [R05](docs/requirements.md#r05) | [#5 リクエスト履歴を標準エラーに記録する](https://github.com/AI1411/mockly/issues/5) | R02 |
 | P1 | [R06](docs/requirements.md#r06) | [#6 OpenAPI の応答例から GET ルートを生成する](https://github.com/AI1411/mockly/issues/6) | R02 |
+
+## 操作例
+
+### 起動時に使えるエンドポイントと試し方を表示する
+
+```sh
+mockly users.json
+```
+
+JSON の一覧・詳細・更新用の経路と、読み取り用 curl 例を表示する。
+
+### 待受ポートの変更と自動割り当てに対応する
+
+```sh
+mockly users.json --port 0
+```
+
+指定したポートで起動し、0 の場合はOSが割り当てた実際のURLを表示する。
+
+### サーバーを起動せず定義ファイルを検証する
+
+```sh
+mockly users.json --check
+```
+
+通常起動と同じ検証で有効な件数または経路数を表示し、待受を開始せず終了する。
+
+### 遅延とエラー率の指定ミスを個別に説明する
+
+```sh
+mockly users.json --delay 500 --error-rate 10
+```
+
+不正な引数名ごとに期待する範囲と 500ms や 0.1 などの修正例を示す。
+
+### 失敗したリクエストだけをログに表示する
+
+```sh
+mockly users.json --log errors
+```
+
+4xx と 5xx のみを標準エラーに出し、通常の全件ログに戻せる。
