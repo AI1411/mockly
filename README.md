@@ -4,14 +4,17 @@
 
 ## ビルドと実行
 
-Linux x86-64、Blood 0.0.26、Clang 16 以上、Python 3.11 以上、Make、Git を使用します。Blood の共有ライブラリを Python 標準ライブラリから呼び出します。初回とソース変更時はリポジトリ直下で以下を実行してください。
+Linux x86-64、Blood 0.0.26、Clang 16 以上、Python 3.11 以上、Make、Git を使用します。Blood の共有ライブラリを Pythonから呼び出します。初回とソース変更時はリポジトリ直下で以下を実行してください。
 
 ```sh
+python3 -m pip install -r requirements.txt
 make check
 ./mockly --help
 ```
 
-P0 の対象は末尾のタスク表を参照してください。以下の表示例はイメージで、P1 の機能は未実装です。
+## 拡張機能
+
+`./mockly api.yaml` は OpenAPI 3 の静的 GET パスで、200 の application/json の example を返します。外部参照と YAML エイリアスには対応しません。アクセスログは標準エラーに出力します。
 
 ## ユーザー一覧の API を試す
 
@@ -46,13 +49,13 @@ Delay 500ms
 - [x] ファイル名をリソース名として使い、一覧取得と ID 指定の取得に対応する
 - [x] 追加・更新・削除をメモリ上に反映し、再起動時に元の JSON から読み直す
 - [x] `--delay` で応答の遅延、`--error-rate` でエラーの発生確率を指定できるようにする
-- [ ] リクエスト履歴の表示と OpenAPI 定義の読み込みに対応する
+- [x] リクエスト履歴の表示と OpenAPI 定義の読み込みに対応する
 
 ## 設計と実装タスク
 
 [要件定義](docs/requirements.md) · [詳細設計](docs/design.md) · [Issue 一覧](https://github.com/AI1411/mockly/issues)
 
-P0 は初版、P1 は後続の拡張です。
+P0 は初版、P1 は追加機能です。
 
 <a name="tasks"></a>
 

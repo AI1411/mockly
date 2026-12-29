@@ -59,4 +59,36 @@ with tempfile.TemporaryDirectory() as d:
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         req("DELETE", "/1", code=503)
         srv.shutdown()
+    import contextlib
+    import io
+
+    spec = Path("api.yaml")
+    spec.write_text("""openapi: 3.0.0
+paths:
+  /users:
+    get:
+      responses:
+        '200':
+          content:
+            application/json:
+              example: [1, 2]
+  /users/more:
+    get:
+      responses:
+        200:
+          content:
+            application/json:
+              example: {id: 7}
+""")
+    with contextlib.redirect_stderr(io.StringIO()) as log, server(spec, 0, 0, 0) as srv:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        assert req("GET", "?secret=hidden") == [1, 2]
+        assert req("GET", "/more") == {"id": 7}
+        req("GET", "/hidden", code=404)
+        srv.shutdown()
+    assert "hidden" not in log.getvalue() and "404" in log.getvalue()
+    spec.write_text(
+        "openapi: 3.0.0\npaths: { /users: { $ref: https://example.invalid } }"
+    )
+    run("api.yaml", code=2)
 print("CLI checks passed")
