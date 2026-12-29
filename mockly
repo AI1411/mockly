@@ -1,6 +1,13 @@
 #!/usr/bin/env python3
+import argparse
 import ctypes
+import http.server
+import json
+import random
+import re
 import sys
+import threading
+import time
 from pathlib import Path
 
 lib = ctypes.CDLL(str(Path(__file__).resolve().with_name("core.so")))
@@ -14,20 +21,11 @@ def bind(name, *types):
 
 
 U = ctypes.c_uint64
-S = ctypes.c_char_p
 
 
 def safe(s):
     return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in str(s))
 
-
-import argparse
-import http.server
-import json
-import random
-import re
-import threading
-import time
 
 F = ctypes.c_double
 route = bind("route", U, U, U, F, F)
@@ -84,7 +82,7 @@ def server(file, delay, rate, port=8080, sleep=time.sleep):
             if len(parts) not in (2, 3) or parts[1] != resource:
                 return self.reply(404, None)
             item = len(parts) == 3
-            if item and not re.fullmatch("[1-9][0-9]{0,18}", parts[2]):
+            if item and not re.fullmatch("[1-9][0-9]{0,4299}", parts[2]):
                 return self.reply(400, None)
             key = int(parts[2]) if item else None
             op = {"GET": 1, "POST": 2, "PUT": 3, "DELETE": 4}[self.command]

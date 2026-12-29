@@ -45,4 +45,18 @@ with tempfile.TemporaryDirectory() as d:
         assert req("GET") == [{"id": 1}] and set(wait) == {0.5}
         srv.shutdown()
     assert f.read_text() == '[{"id":1}]'
+    from concurrent.futures import ThreadPoolExecutor
+
+    with server(f, 0, 0, 0) as srv:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        with ThreadPoolExecutor(4) as pool:
+            ids = list(pool.map(lambda _: req("POST", code=201)["id"], range(12)))
+        assert len(set(ids)) == 12
+        req("PUT", "/999", code=404)
+        req("POST", body="[]", code=400)
+        srv.shutdown()
+    with server(f, 0, 1, 0) as srv:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        req("DELETE", "/1", code=503)
+        srv.shutdown()
 print("CLI checks passed")
