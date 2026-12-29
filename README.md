@@ -38,3 +38,20 @@ Delay 500ms
 - [ ] 追加・更新・削除をメモリ上に反映し、再起動時に元の JSON から読み直す
 - [ ] `--delay` で応答の遅延、`--error-rate` でエラーの発生確率を指定できるようにする
 - [ ] リクエスト履歴の表示と OpenAPI 定義の読み込みに対応する
+
+## 設計と実装タスク
+
+[要件定義](docs/requirements.md) · [詳細設計](docs/design.md) · [Issue 一覧](https://github.com/AI1411/mockly/issues)
+
+P0 は初版、P1 は後続の拡張です。
+
+<a name="tasks"></a>
+
+| 優先度 | 要件 | タスク | 先行要件 |
+| --- | --- | --- | --- |
+| P0 | [R01](docs/requirements.md#r01) | [#1 JSON の読み込みとリソース定義の検証を実装する](https://github.com/AI1411/mockly/issues/1) | なし |
+| P0 | [R02](docs/requirements.md#r02) | [#2 一覧と詳細の GET エンドポイントを提供する](https://github.com/AI1411/mockly/issues/2) | R01 |
+| P0 | [R03](docs/requirements.md#r03) | [#3 メモリ上の POST・PUT・DELETE を実装する](https://github.com/AI1411/mockly/issues/3) | R02 |
+| P0 | [R04](docs/requirements.md#r04) | [#4 遅延と確率的なエラー応答を実装する](https://github.com/AI1411/mockly/issues/4) | R02 |
+| P1 | [R05](docs/requirements.md#r05) | [#5 リクエスト履歴を標準エラーに記録する](https://github.com/AI1411/mockly/issues/5) | R02 |
+| P1 | [R06](docs/requirements.md#r06) | [#6 OpenAPI の応答例から GET ルートを生成する](https://github.com/AI1411/mockly/issues/6) | R02 |
